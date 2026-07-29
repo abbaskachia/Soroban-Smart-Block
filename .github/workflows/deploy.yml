@@ -166,13 +166,13 @@ jobs:
         working-directory: indexer
 
       - name: Run DB schema init
-        run: node -e "import('./src/db.js').then(({db}) => db.init())"
+        run: node --input-type=module -e "import('./src/db.js').then(({db}) => db.init())"
         working-directory: indexer
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
 
       - name: Verify DB connection
-        run: node -e "import('./src/db.js').then(({db}) => db.query('SELECT 1'))"
+        run: node --input-type=module -e "import('./src/db.js').then(({db}) => db.query('SELECT 1'))"
         working-directory: indexer
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
@@ -303,8 +303,8 @@ jobs:
       - name: Events endpoint check
         run: |
           RESPONSE=$(curl -s "${{ vars.APP_URL }}/api/events?limit=1")
-          echo "$RESPONSE" | python3 -c "import sys, json; data = json.load(sys.stdin); assert isinstance(data, list), 'Expected array'"
-          echo "Events endpoint returned a valid array"
+          echo "$RESPONSE" | python3 -c "import sys, json; data = json.load(sys.stdin); assert isinstance(data.get('data'), list), 'Expected data array in response'"
+          echo "Events endpoint returned a valid response"
 
       - name: WebSocket connectivity check
         run: |
@@ -327,14 +327,13 @@ jobs:
           fi
 
       - name: Notify deployment success
-        uses: slackapi/slack-github-action@v1
+        uses: slackapi/slack-github-action@v2.1.0
         with:
+          webhook: ${{ secrets.SLACK_WEBHOOK_URL }}
           payload: |
             {
               "text": ":white_check_mark: *Deploy successful* to `${{ needs.resolve-env.outputs.environment }}` — `${{ needs.resolve-env.outputs.image_tag }}` <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|View run>"
             }
-        env:
-          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
         continue-on-error: true
 
   # ── 5. Rollback ──────────────────────────────────────────────────────────────
@@ -369,14 +368,13 @@ jobs:
 
       - name: Notify on rollback
         if: always()
-        uses: slackapi/slack-github-action@v1
+        uses: slackapi/slack-github-action@v2.1.0
         with:
+          webhook: ${{ secrets.SLACK_WEBHOOK_URL }}
           payload: |
             {
               "text": ":rotating_light: *Rollback triggered* on `${{ needs.resolve-env.outputs.environment }}` — <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|View run>"
             }
-        env:
-          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
         continue-on-error: true
 
   # ── 6. Release Automation (tag push only) ─────────────────────────────────────
@@ -410,12 +408,11 @@ jobs:
             CHANGELOG.md
 
       - name: Notify on release
-        uses: slackapi/slack-github-action@v1
+        uses: slackapi/slack-github-action@v2.1.0
         with:
+          webhook: ${{ secrets.SLACK_WEBHOOK_URL }}
           payload: |
             {
               "text": ":rocket: *Released ${{ github.ref_name }}* — <${{ github.server_url }}/${{ github.repository }}/releases/tag/${{ github.ref_name }}|View release>"
             }
-        env:
-          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
         continue-on-error: true

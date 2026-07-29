@@ -42,13 +42,10 @@ jobs:
 
       - name: Regenerate OpenAPI JSON from YAML
         run: |
-          node -e "
-            const fs = require('fs');
-            const YAML = require('./indexer/node_modules/yaml');
-            const doc = YAML.parse(fs.readFileSync('indexer/openapi.yaml', 'utf8'));
-            fs.writeFileSync('docs/api/openapi.json', JSON.stringify(doc, null, 2) + '\n');
-            console.log('openapi.json regenerated');
-          "
+          npx --yes js-yaml@4 docs/api/openapi.yaml \
+            | python3 -c "import sys,json; print(json.dumps(json.load(sys.stdin), indent=2))" \
+            > docs/api/openapi.json
+          echo "openapi.json regenerated"
 
       - name: Assemble static site
         run: |
